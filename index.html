@@ -1,0 +1,1402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#6D28D9" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <title>Selene — Cycle &amp; Wellness Tracker</title>
+  <script src="vendor/tailwindcss.js"></script>
+<script src="vendor/chart.umd.min.js"></script>
+<script src="vendor/lucide.min.js"></script>
+   tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            lavender: {
+              50: '#F5F3FF',
+              100: '#EDE9FE',
+              200: '#DDD6FE',
+              300: '#C4B5FD',
+              400: '#A78BFA',
+              500: '#8B5CF6',
+              600: '#7C3AED',
+              700: '#6D28D9',
+            },
+            berry: {
+              50: '#FDF2F8',
+              100: '#FCE7F3',
+              200: '#FBCFE8',
+              400: '#F472B6',
+              500: '#EC4899',
+              600: '#DB2777',
+            },
+            mint: {
+              50: '#ECFDF5',
+              100: '#D1FAE5',
+              200: '#A7F3D0',
+              500: '#10B981',
+              600: '#059669',
+            },
+            ink: {
+              800: '#1F1B2E',
+              900: '#14111F',
+              950: '#0E0B16',
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .glass-card {
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .fade-up {
+      animation: fadeUp 0.22s ease-out;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .dial-transition {
+      transition: stroke-dashoffset 0.65s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.3s ease;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: rgba(139, 92, 246, 0.28); border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen bg-[#F7F5FA] dark:bg-ink-950 text-[#1F1B2E] dark:text-[#F1ECF9] flex flex-col transition-colors duration-200">
+
+  <!-- Optional Local PIN Lock Screen -->
+  <div id="pinLockOverlay" class="hidden fixed inset-0 z-50 bg-[#F7F5FA] dark:bg-ink-950 flex flex-col items-center justify-center p-6">
+    <div class="w-full max-w-xs text-center space-y-6">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-lavender-600 to-berry-500 text-white flex items-center justify-center shadow-lg">
+        <i data-lucide="moon-star" class="w-7 h-7"></i>
+      </div>
+      <div>
+        <h2 class="text-xl font-bold tracking-tight">Selene Locked</h2>
+        <p class="text-xs text-[#6B6280] dark:text-[#A49ABA] mt-1">Enter your 4-digit passcode</p>
+      </div>
+      <div id="pinDots" class="flex items-center justify-center gap-3.5 py-2">
+        <span class="w-3.5 h-3.5 rounded-full border-2 border-lavender-400"></span>
+        <span class="w-3.5 h-3.5 rounded-full border-2 border-lavender-400"></span>
+        <span class="w-3.5 h-3.5 rounded-full border-2 border-lavender-400"></span>
+        <span class="w-3.5 h-3.5 rounded-full border-2 border-lavender-400"></span>
+      </div>
+      <p id="pinErrorMsg" class="text-xs font-medium text-berry-600 h-4"></p>
+      <div id="pinKeypad" class="grid grid-cols-3 gap-3 max-w-[240px] mx-auto"></div>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-[#F7F5FA]/90 dark:bg-ink-950/90 backdrop-blur-md border-b border-[#E8E2F2] dark:border-[#2C2540]">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-lavender-600 to-berry-500 text-white flex items-center justify-center shadow-sm shrink-0">
+          <i data-lucide="moon-star" class="w-5 h-5"></i>
+        </div>
+        <div class="truncate">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">Selene</h1>
+          <p class="text-[11px] text-[#6E6582] dark:text-[#9E95B3] hidden sm:block leading-tight">Cycle &amp; wellness journal</p>
+        </div>
+      </div>
+
+      <!-- Desktop Tabs -->
+      <nav class="hidden md:flex items-center gap-1 bg-white dark:bg-ink-900 border border-[#E8E2F2] dark:border-[#2C2540] rounded-full p-1" aria-label="Main navigation">
+        <button data-tab="home" class="tab-btn px-4 py-1.5 rounded-full text-sm font-medium transition-colors flex items-center gap-1.5">
+          <i data-lucide="sparkles" class="w-4 h-4"></i><span>Today</span>
+        </button>
+        <button data-tab="calendar" class="tab-btn px-4 py-1.5 rounded-full text-sm font-medium transition-colors flex items-center gap-1.5">
+          <i data-lucide="calendar" class="w-4 h-4"></i><span>Calendar</span>
+        </button>
+        <button data-tab="wellness" class="tab-btn px-4 py-1.5 rounded-full text-sm font-medium transition-colors flex items-center gap-1.5">
+          <i data-lucide="activity" class="w-4 h-4"></i><span>Insights</span>
+        </button>
+        <button data-tab="settings" class="tab-btn px-4 py-1.5 rounded-full text-sm font-medium transition-colors flex items-center gap-1.5">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i><span>Settings</span>
+        </button>
+      </nav>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="themeToggleBtn" aria-label="Toggle dark mode" class="w-9 h-9 rounded-full bg-white dark:bg-ink-900 border border-[#E8E2F2] dark:border-[#2C2540] flex items-center justify-center text-[#5A5070] dark:text-[#D1C7E8] hover:border-lavender-400 transition-colors">
+          <i id="themeIcon" data-lucide="moon" class="w-4 h-4"></i>
+        </button>
+        <button id="headerLockBtn" aria-label="Lock app" class="hidden w-9 h-9 rounded-full bg-white dark:bg-ink-900 border border-[#E8E2F2] dark:border-[#2C2540] flex items-center justify-center text-[#5A5070] dark:text-[#D1C7E8] hover:border-lavender-400 transition-colors">
+          <i data-lucide="lock" class="w-4 h-4"></i>
+        </button>
+        <button id="periodActionBtn" class="px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold bg-lavender-700 hover:bg-lavender-600 text-white shadow-sm transition-colors flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="droplets" class="w-3.5 h-3.5"></i>
+          <span id="periodActionLabel">Log Period</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 md:pb-12">
+    <!-- TAB: HOME / TODAY -->
+    <section id="tab-home" class="tab-panel fade-up space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Segmented Cycle Dial Card -->
+        <div class="lg:col-span-5 glass-card bg-white dark:bg-ink-900 border border-[#E8E2F2] dark:border-[#2C2540] rounded-3xl p-6 flex flex-col justify-between shadow-sm">
+          <div class="flex items-center justify-between">
+            <span id="homeDateLabel" class="text-xs font-medium text-[#6E6582] dark:text-[#9E95B3]">—</span>
+            <span id="homePhaseChip" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-lavender-50 dark:bg-lavender-700/25 text-lavender-700 dark:text-lavender-300">Ready</span>
+          </div>
+
+          <!-- Cycle Dial SVG -->
+          <div class="relative w-56 h-56 mx-auto my-4 flex items-center justify-center">
+            <svg viewBox="0 0 220 220" class="w-full h-full -rotate-90">
+              <circle cx="110" cy="110" r="92" fill="none" stroke="currentColor" class="text-[#EFEAF6] dark:text-[#2A223D]" stroke-width="18"></circle>
+              <!-- Faint phase guide arc -->
+              <circle id="dialProgress" class="dial-transition" cx="110" cy="110" r="92" fill="none" stroke="#7C3AED" stroke-width="18" stroke-linecap="round" stroke-dasharray="578.05" stroke-dashoffset="578.05"></circle>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
+              <span id="dialTopText" class="text-[11px] font-semibold uppercase tracking-wider text-[#7A7090] dark:text-[#9E95B3]">Welcome</span>
+              <span id="dialMainText" class="text-3xl font-bold tracking-tight mt-0.5">—</span>
+              <span id="dialSubText" class="text-xs text-[#6E6582] dark:text-[#A9A0BE] mt-1 leading-snug">Enter your last period start date to begin</span>
+            </div>
+          </div>
+
+          <!-- Empty-state quick start -->
+          <div id="quickStartBox" class="hidden rounded-2xl bg-[#F6F2FC] dark:bg-ink-800 border border-[#E5DDF2] dark:border-[#342B4B] p-3.5 space-y-2.5">
+            <p class="text-xs font-semibold">When did your last period start?</p>
+            <div class="flex gap-2">
+              <input id="quickStartInput" type="date" class="flex-1 min-w-0 rounded-xl bg-white dark:bg-ink-900 border border-[#DDD3EE] dark:border-[#3D3356] px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-lavender-400" />
+              <button id="quickStartSaveBtn" class="px-4 py-2 rounded-xl bg-lavender-700 hover:bg-lavender-600 text-white text-xs font-semibold transition-colors">Save</button>
+            </div>
+            <button id="quickSampleBtn" class="text-[11px] font-medium text-lavender-700 dark:text-lavender-300 hover:underline">Preview with sample cycles</button>
+          </div>
+
+          <!-- Next dates summary -->
+          <div id="nextDatesRow" class="hidden grid grid-cols-2 gap-2.5 mt-1">
+            <div class="rounded-2xl p-3 bg-berry-50 dark:bg-berry-500/10 border border-berry-100 dark:border-berry-500/20">
+              <div class="text-[11px] font-semibold text-berry-600 dark:text-berry-400">Next Period</div>
+              <div id="nextPeriodVal" class="text-sm font-bold mt-0.5">—</div>
+              <div id="nextPeriodSub" class="text-[11px] text-[#7A6E8C] dark:text-[#A9A0BE]">—</div>
+            </div>
+            <div class="rounded-2xl p-3 bg-mint-50 dark:bg-mint-500/10 border border-mint-100 dark:border-mint-500/20">
+              <div class="text-[11px] font-semibold text-mint-600 dark:text-mint-500">Fertile Window</div>
+              <div id="fertileVal" class="text-sm font-bold mt-0.5">—</div>
+              <div id="ovulationSub" class="text-[11px] text-[#7A6E8C] dark:text-[#A9A0BE]">—</div>
+            </div>
+          </div>
+
+          <!-- One-tap hydration widget -->
+          <div class="mt-4 pt-4 border-t border-[#EEE9F6] dark:border-[#2C2540] flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-xl bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+                <i data-lucide="cup-soda" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <div class="text-xs font-semibold">Daily Water</div>
+                <div id="waterLabel" class="text-[11px] text-[#6E6582] dark:text-[#9E95B3]">0 / 8 glasses</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="waterMinusBtn" aria-label="Remove glass" class="w-8 h-8 rounded-full border border-[#E2DAEF] dark:border-[#342B4B] hover:bg-[#F3EEFA] dark:hover:bg-ink-800 flex items-center justify-center text-sm font-bold">−</button>
+              <button id="waterPlusBtn" aria-label="Add glass" class="w-8 h-8 rounded-full bg-lavender-700 hover:bg-lavender-600 text-white flex items-center justify-center text-sm font-bold">+</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Daily Check-in & Wellness Sliders -->
+        <div class="lg:col-span-7 glass-card bg-white dark:bg-ink-900 border border-[#E8E2F2] dark:border-[#2C2540] rounded-3xl p-6 space-y-5 shadow-sm">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-bold tracking-tight">Daily Wellness Log</h2>
+              <p class="text-xs text-[#6E6582] dark:text-[#9E95B3] mt-0.5">Track flow, energy, sleep, pain, and custom tags</p>
+            </div>
+            <span id="todayStatusBadge" class="hidden text-[11px] font-semibold px-2.5 py-1 rounded-full bg-mint-50 dark:bg-mint-500/15 text-mint-600 dark:text-mint-500">Logged</span>
+          </div>
+
+          <!-- Flow buttons -->
+          <div class="space-y-2">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-[#7A7090] dark:text-[#9E95B3]">Flow</div>
+            <div id="homeFlowButtons" class="grid grid-cols-5 gap-2"></div>
+          </div>
+
+          <!-- Wellness Sliders -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div class="rounded-2xl bg-[#F8F6FC] dark:bg-ink-800 border border-[#EAE4F4] dark:border-[#322A48] p-3 space-y-1.5">
+              <div class="flex justify-between text-xs">
+                <span class="font-medium">Energy</span>
+                <span id="energyVal" class="font-bold text-lavender-700 dark:text-lavender-300">3/5</span>
+              </div>
+              <input id="energySlider" type="range" min="1" max="5" value="3" class="w-full accent-[#7C3AED]" />
+            </div>
+            <div class="rounded-2xl bg-[#F8F6FC] dark:bg-ink-800 border border-[#EAE4F4] dark:border-[#322A48] p-3 space-y-1.5">
+              <div class="flex justify-between text-xs">
+                <span class="font-medium">Sleep</span>
+                <span id="sleepVal" class="font-bold text-sky-600 dark:text-sky-400">3/5</span>
+              </div>
+              <input id="sleepSlider" type="range" min="1" max="5" value="3" class="w-full accent-[#0284C7]" />
+            </div>
+            <div class="rounded-2xl bg-[#F8F6FC] dark:bg-ink-800 border border-[#EAE4F4] dark:border-[#322A48] p-3 space-y-1.5">
+              <div class="flex justify-between text-xs">
+                <span class="font-medium">Cramp Pain</span>
+                <span id="painVal" class="font-bold text-berry-600 dark:text-berry-400">0/5</span>
+              </div>
+              <input id="painSlider" type="range" min="0" max="5" value="0" class="w-full accent-[#DB2777]" />
+            </div>
+          </div>
+
+          <!-- Tags (symptoms + moods + custom) -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-[#7A7090] dark:text-[#9E95B3]">Symptoms &amp; Mood Tags</span>
+              <div class="flex items-center gap-1">
+                <input id="newTagInput" type="text" maxlength="20" placeholder="+ Custom tag" class="w-28 sm:w-32 rounded-full bg-[#F6F2FC] dark:bg-ink-800 border border-[#E2DAEF] dark:border-[#342B4B] px-2.5 py-1 text-[11px] focus:outline-none focus:ring-2 focus:ring-lavender-400" />
+                <button id="addTagBtn" class="px-2.5 py-1 rounded-full bg-lavender-100 dark:bg-lavender-700/30 text-lavender-700 dark:text-lavender-300 text-[11px] font-semibold hover:bg-lavender-200 transition-colors">Add</button>
+              </div>
+            </div>
+            <div id="homeTagChips" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <!-- Journal note -->
+          <div class="space-y-1.5">
+            <label for="homeNoteInput" class="text-[11px] font-semibold uppercase tracking-wider text-[#7A7090] dark:text-[#9E95B3]">Journal Note</label>
+            <textarea id="homeNoteInput" rows="2" placeholder="How are you feeling today?" class="w-full rounded-2xl bg-[#F8F6FC] dark:bg-ink-800 border border-[#EAE4F4] dark:border-[#322A48] px-3.5 py-2.5 text-sm placeholder-[#9A90AE] focus:outline-none focus:ring-2 focus:ring-lavender-400 resize-none"></textarea>
+          </div>
+
+          <div class="flex items-center justify-between gap-3 pt-1">
+            <button id="homeClearBtn" class="text-xs font-medium text-[#7A7090] dark:text-[#9E95B3] hover:text-berry-600 transition-colors">Clear today</button>
+            <button id="homeSaveBtn" class="px-5 py-2.5 rounded-full bg-lavender-700 hover:bg-lavender-600 text-white text-sm font-semibold shadow-sm transition-colors flex items-center gap-1.5">
+              <i data-lucide="check" class="w-4 h-4"></i><span>Save Entry</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phase Self-Care Companion -->
+      <div class="glass-card bg-white dark:bg-ink-900 border border-[#E8E2F2] dark:border-[#2C2540] rounded-3xl p-5 sm:p-6 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2.5">
+            <div id="carePhaseIcon" class="w-9 h-9 rounded-xl bg-lavender-50 dark:bg-lavender-700/25 text-lavender-700 dark:text-lavender-300 flex items-center justify-center">
+              <i data-lucide="heart-handshake" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h3 id="carePhaseTitle" class="text-sm font-bold">Phase Self-Care Guide</h3>
+              <p id="carePhaseSubtitle" class="text-[11px] text-[#6E6582] dark:text-[#9E95B3]">General ideas for movement, food, and rest</p>
+            </div>
+          </div>
+          <span class="text-[11px] text-[#7A7090] dark:text-[#9E95B3]">Personal tracking estimates only</span>
+        </div>
+        <div id="careTipsGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-2"></div>
+      </div>
+    </section>
+
+    <!-- TAB: CALENDAR -->
+    <section id="tab-calendar" class="tab-panel hidden fade-up space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-8 glass-card bg-white dark:bg-ink-900 border border-[#E8E2F2] dark:border-[#2C2540] rounded-3xl p-4 sm:p-6 shadow-sm">
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <div class="flex items-center gap-2">
+              <button id="calPrevBtn" aria-label="Previous month" class="w-9 h-9 rounded-full border border-[#E5DDF2] dark:border-[#342B4B] hover:bg-[#F5F1FC] dark:hover:bg-ink-800 flex items-center justify-center">
+                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+              </button>
+              <h2 id="calMonthTitle" class="text-base sm:text-lg font-bold min-w-[140px] text-center">December 2026</h2>
+              <button id="calNextBtn" aria-label="Next month" class="w-9 h-9 rounded-full border border-[#E5DDF2] dark:border-[#342B4B] hover:bg-[#F5F1FC] dark:hover:bg-ink-800 flex items-center justify-center">
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <button id="calTodayBtn" class="px-3.5 py-1.5 rounded-full text-xs font-semibold border border-[#E2DAEF] dark:border-[#342B4B] hover:bg-[#F5F1FC] dark:hover:bg-ink-800">Today</button>
+          </div>
+
+          <div class="grid grid-cols-7 gap-1.5 text-center mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#7A7090] dark:text-[#9E95B3]">
+            <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+          </div>
+          <div id="calGrid" class="grid grid-cols-7 gap-1.5"></div>
+
+          <div class="flex flex-wrap gap-x-4 gap-y-2 mt-5 pt-4 border-t border-[#EEE9F6] dark:border-[#2C2540] text-[11px] text-[#6E6582] dark:text-[#9E95B3]">
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-berry-500"></span>Period</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-berry-100 dark:bg-berry-500/20 border border-dashed border-berry-400"></span>Predicted</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-mint-100 dark:bg-mint-500/25 border border-mint-200 dark:border-mint-500/40"></span>Fertile window</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full border-2 border-mint-500"></span>Est. ovulation</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-lavender-500"></span>Journal / wellness log</span>
+          </div>
+        </div>
+
+        <!-- Side editor for selected date -->
+        <div class="lg:col-span-4 glass-card bg-white dark:bg-ink-900 border border-[#E8E2F2] dark:border-[#2C2540] rounded-3xl p-5 space-y-4 h-fit shadow-sm">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-[#7A7090] dark:text-[#9E95B3]">Selected Day</span>
+              <h3 id="calDayTitle" class="text-base font-bold mt-0.5">—</h3>
+              <p id="calDaySubtitle" class="text-xs text-[#6E6582] dark:text-[#9E95B3] mt-0.5">—</p>
+            </div>
+            <span id="calDayBadge" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full"></span>
+          </div>
+
+          <div class="space-y-1.5">
+            <label class="text-[11px] font-semibold uppercase tracking-wider text-[#7A7090] dark:text-[#9E95B3]">Flow</label>
+            <div id="calFlowButtons" class="grid grid-cols-5 gap-1.5"></div>
+          </div>
+
+          <div class="space-y-1.5">
+            <label class="text-[11px] font-semibold uppercase tracking-wider text-[#7A7090] dark:text-[#9E95B3]">Tags</label>
+            <div id="calTagChips" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div class="space-y-1.5">
+            <label for="calNoteInput" class="text-[11px] font-semibold uppercase tracking-wider text-[#7A7090] dark:text-[#9E95B3]">Note</label>
+            <textarea id="calNoteInput" rows="2" placeholder="Add a quick note..." class="w-full rounded-xl bg-[#F8F6FC] dark:bg-ink-800 border border-[#EAE4F4] dark:border-[#322A48] px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-lavender-400 resize-none"></textarea>
+          </div>
+
+          <div class="flex flex-col gap-2 pt-1">
+            <button id="calSaveDayBtn" class="w-full py-2.5 rounded-full bg-lavender-700 hover:bg-lavender-600 text-white text-sm font-semibold transition-colors">Save Day</button>
+            <button id="calStartPeriodHereBtn" class="w-full py-2 rounded-full border border-berry-200 dark:border-berry-500/40 bg-berry-50 dark:bg-berry-500/10 hover:bg-berry-100 text-berry-600 dark:text-berry-400 text-xs font-semibold transition-colors">Log Period Starting Here</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: INSIGHTS / WELLNESS -->
+    <section id="tab-wellness" class="tab-panel hidden fade-up space-y-5">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="glass-card bg-white dark:bg-ink-900 border border-[#E8E2F2] dark:border-[#2C2540] rounded-3xl p-4 shadow-sm">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-[#7A7090] dark:text-[#9E95B3]">Avg Cycle</div>
+          <div id="statAvgCycle" class="text-2xl font-bold mt-1">28 days</div>
+          <div id="statAvgCycleSub" class="text-[11px] text-[#6E6582] dark:text-[#9E95B3]">Baseline</div>
+        </div>
+        <div class="glass-card bg-white dark:bg-ink-900 border border-[#E8E2F2] dark:border-[#2C2540] rounded-3xl p-4 shadow-sm">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-[#7A7090] dark:text-[#9E95B3]">Avg Period</div>
+          <div id="statAvgPeriod" class="text-2xl font-bold mt-1">5 days</div>
+          <div id="statAvgPeriodSub" class="text-[11px] text-[#6E6582] dark:text-[#9E95B3]">Baseline</div>
+        </div>
+        <div class="glass-card bg-white dark:bg-ink-900 border border-[#E8E2F2] dark:border-[#2C2540] rounded-3xl p-4 shadow-sm">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-[#7A7090] dark:text-[#9E95B3]">Avg Energy</div>
+          <div id="statAvgEnergy" class="text-2xl font-bold mt-1">—</div>
+          <div class="text-[11px] text-[#6E6582] dark:text-[#9E95B3]">Out of 5</div>
+        </div>
+        <div class="glass-card bg-white dark:bg-ink-900 border border-[#E8E2F2] dark:border-[#2C2540] rounded-3xl p-4 shadow-sm">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-[#7A7090] dark:text-[#9E95B3]">Avg Sleep</div>
+          <div id="statAvgSleep" class="text-2xl font-bold mt-1">—</div>
+          <div class="text-[11px] text-[#6E6582] dark:text-[#9E95B3]">Out of 5</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Wellness Trend Chart -->
+        <div class="lg:col-span-7 glass-card bg-white dark:bg-ink-900 border border-[#E8E2F2] dark:border-[#2C2540] rounded-3xl p-5 sm:p-6 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-base font-bold">Energy vs. Pain Trend</h3>
+              <p class="text-xs text-[#6E6582] dark:text-[#9E95B3]">Recent logged check-ins</p>
+            </div>
+          </div>
+          <div class="relative h-64 w-full">
+            <canvas id="wellnessChart"></canvas>
+            <div id="wellnessChartEmpty" class="absolute inset-0 flex flex-col items-center justify-center text-center bg-white/95 dark:bg-ink-900/95 rounded-2xl px-6">
+              <i data-lucide="line-chart" class="w-8 h-8 text-lavender-400 mb-2"></i>
+              <p class="text-sm font-semibold">No wellness entries yet</p>
+              <p class="text-xs text-[#6E6582] dark:text-[#9E95B3] mt-1">Save a couple of daily check-ins on the Today tab to see your trend line.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Top Tags -->
+        <div class="lg:col-span-5 glass-card bg-white dark:bg-ink-900 border border-[#E8E2F2] dark:border-[#2C2540] rounded-3xl p-5 sm:p-6 shadow-sm">
+          <h3 class="text-base font-bold">Most Logged Tags</h3>
+          <p class="text-xs text-[#6E6582] dark:text-[#9E95B3] mb-4">Symptoms and moods across your journal</p>
+          <div id="topTagsList" class="space-y-3"></div>
+        </div>
+      </div>
+
+      <!-- Period History -->
+      <div class="glass-card bg-white dark:bg-ink-900 border border-[#E8E2F2] dark:border-[#2C2540] rounded-3xl p-5 sm:p-6 shadow-sm">
+        <h3 class="text-base font-bold mb-1">Period History</h3>
+        <p class="text-xs text-[#6E6582] dark:text-[#9E95B3] mb-4">Grouped automatically from logged flow days</p>
+        <div id="historyTableWrap"></div>
+      </div>
+    </section>
+
+    <!-- TAB: SETTINGS -->
+    <section id="tab-settings" class="tab-panel hidden fade-up space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 glass-card bg-white dark:bg-ink-900 border border-[#E8E2F2] dark:border-[#2C2540] rounded-3xl p-6 space-y-5 shadow-sm">
+          <div>
+            <h2 class="text-lg font-bold">Cycle &amp; Privacy Settings</h2>
+            <p class="text-xs text-[#6E6582] dark:text-[#9E95B3] mt-0.5">Personalize predictions and local privacy lock</p>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex justify-between text-sm">
+              <label for="setCycleLen" class="font-medium">Typical cycle length</label>
+              <span id="setCycleLenVal" class="font-bold text-lavender-700 dark:text-lavender-300">28 days</span>
+            </div>
+            <input id="setCycleLen" type="range" min="21" max="45" value="28" class="w-full accent-[#7C3AED]" />
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex justify-between text-sm">
+              <label for="setPeriodLen" class="font-medium">Typical period length</label>
+              <span id="setPeriodLenVal" class="font-bold text-berry-600 dark:text-berry-400">5 days</span>
+            </div>
+            <input id="setPeriodLen" type="range" min="2" max="10" value="5" class="w-full accent-[#DB2777]" />
+          </div>
+
+          <div class="pt-4 border-t border-[#EEE9F6] dark:border-[#2C2540] space-y-3">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div class="text-sm font-medium">4-digit Privacy Passcode</div>
+                <div id="pinStatusText" class="text-xs text-[#6E6582] dark:text-[#9E95B3]">Optional local lock screen</div>
+              </div>
+              <button id="togglePinSetupBtn" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-lavender-50 dark:bg-lavender-700/25 text-lavender-700 dark:text-lavender-300 border border-lavender-200 dark:border-lavender-700/40 hover:bg-lavender-100 transition-colors">Set PIN</button>
+            </div>
+            <div id="pinSetupRow" class="hidden flex gap-2">
+              <input id="newPinInput" type="password" inputmode="numeric" maxlength="4" placeholder="Enter 4 digits" class="flex-1 rounded-xl bg-[#F8F6FC] dark:bg-ink-800 border border-[#E2DAEF] dark:border-[#342B4B] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-lavender-400" />
+              <button id="savePinBtn" class="px-4 py-2 rounded-xl bg-lavender-700 hover:bg-lavender-600 text-white text-xs font-semibold">Save PIN</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 space-y-5">
+          <div class="glass-card bg-white dark:bg-ink-900 border border-[#E8E2F2] dark:border-[#2C2540] rounded-3xl p-6 space-y-3 shadow-sm">
+            <h3 class="text-base font-bold">Data &amp; Backup</h3>
+            <p class="text-xs text-[#6E6582] dark:text-[#9E95B3] leading-relaxed">
+              Your logs are stored strictly on this device in browser memory. Export a JSON backup anytime to keep a safe copy.
+            </p>
+            <button id="exportBtn" class="w-full py-2.5 px-4 rounded-xl border border-[#E2DAEF] dark:border-[#342B4B] hover:bg-[#F5F1FC] dark:hover:bg-ink-800 text-sm font-medium flex items-center justify-center gap-2 transition-colors">
+              <i data-lucide="download" class="w-4 h-4"></i>Export Backup (.json)
+            </button>
+            <label class="w-full py-2.5 px-4 rounded-xl border border-[#E2DAEF] dark:border-[#342B4B] hover:bg-[#F5F1FC] dark:hover:bg-ink-800 text-sm font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer">
+              <i data-lucide="upload" class="w-4 h-4"></i>Import Backup (.json)
+              <input id="importInput" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+            <button id="sampleBtn" class="w-full py-2.5 px-4 rounded-xl border border-mint-200 dark:border-mint-500/30 bg-mint-50 dark:bg-mint-500/10 text-mint-600 dark:text-mint-500 text-sm font-medium flex items-center justify-center gap-2 hover:bg-mint-100 transition-colors">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>Load Sample Data
+            </button>
+            <button id="resetBtn" class="w-full py-2.5 px-4 rounded-xl border border-berry-200 dark:border-berry-500/30 bg-berry-50 dark:bg-berry-500/10 text-berry-600 dark:text-berry-400 text-sm font-medium flex items-center justify-center gap-2 hover:bg-berry-100 transition-colors">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>Clear All Data
+            </button>
+          </div>
+
+          <div class="glass-card bg-[#F2EEF8] dark:bg-ink-800 border border-[#E3DCEF] dark:border-[#342B4B] rounded-3xl p-4 text-[11px] text-[#665C7A] dark:text-[#A9A0BE] leading-relaxed">
+            Selene provides statistical estimates for personal tracking only—not medical advice, diagnosis, or contraception. The optional PIN lock offers casual on-device privacy, not encrypted storage.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-ink-900/95 backdrop-blur-md border-t border-[#E8E2F2] dark:border-[#2C2540] px-2 py-1.5 flex justify-around" aria-label="Mobile navigation">
+    <button data-tab="home" class="mtab-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-medium">
+      <i data-lucide="sparkles" class="w-5 h-5"></i><span>Today</span>
+    </button>
+    <button data-tab="calendar" class="mtab-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-medium">
+      <i data-lucide="calendar" class="w-5 h-5"></i><span>Calendar</span>
+    </button>
+    <button data-tab="wellness" class="mtab-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-medium">
+      <i data-lucide="activity" class="w-5 h-5"></i><span>Insights</span>
+    </button>
+    <button data-tab="settings" class="mtab-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-medium">
+      <i data-lucide="sliders-horizontal" class="w-5 h-5"></i><span>Settings</span>
+    </button>
+  </nav>
+
+  <!-- Confirm Modal -->
+  <div id="modalOverlay" class="hidden fixed inset-0 z-50 bg-ink-950/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-ink-900 border border-[#E8E2F2] dark:border-[#2C2540] rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-xl fade-up">
+      <h3 id="modalTitle" class="text-base font-bold">Confirm</h3>
+      <p id="modalBody" class="text-sm text-[#6E6582] dark:text-[#A9A0BE] leading-relaxed"></p>
+      <div class="flex justify-end gap-2">
+        <button id="modalCancelBtn" class="px-4 py-2 rounded-full text-sm font-medium text-[#6E6582] dark:text-[#A9A0BE] hover:bg-[#F3EEFA] dark:hover:bg-ink-800">Cancel</button>
+        <button id="modalConfirmBtn" class="px-4 py-2 rounded-full text-sm font-semibold bg-berry-600 hover:bg-berry-500 text-white">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 bg-ink-900 dark:bg-white text-white dark:text-ink-900 text-xs sm:text-sm font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 whitespace-nowrap">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-mint-500"></i>
+    <span id="toastMsg">Saved</span>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'selene_cycle_v1';
+      const FLOWS = [
+        { id: 'none', label: 'None', cls: 'bg-[#E2DAEF] dark:bg-[#3A3152]' },
+        { id: 'spotting', label: 'Spot', cls: 'bg-berry-200' },
+        { id: 'light', label: 'Light', cls: 'bg-berry-400' },
+        { id: 'medium', label: 'Med', cls: 'bg-berry-500' },
+        { id: 'heavy', label: 'Heavy', cls: 'bg-berry-600' },
+      ];
+      const DEFAULT_TAGS = [
+        'Cramps', 'Headache', 'Bloating', 'Fatigue', 'Backache',
+        'Tender Breasts', 'Cravings', 'Calm', 'Happy', 'Focused', 'Irritable', 'Anxious'
+      ];
+      const PHASE_CARE = {
+        menstrual: {
+          name: 'Menstrual Phase',
+          stroke: '#DB2777',
+          icon: 'droplets',
+          chip: 'bg-berry-50 dark:bg-berry-500/15 text-berry-600 dark:text-berry-400',
+          tips: [
+            { title: 'Gentle Movement', text: 'Light stretching, slow walks, or restorative yoga can help ease lower-back tension.' },
+            { title: 'Nourish & Warm Up', text: 'Focus on warm soups, leafy greens, beans, and plenty of water or herbal tea.' },
+            { title: 'Protect Rest', text: 'Give yourself extra breathing room and earlier sleep if energy feels low.' },
+          ]
+        },
+        follicular: {
+          name: 'Follicular Phase',
+          stroke: '#7C3AED',
+          icon: 'sun',
+          chip: 'bg-lavender-50 dark:bg-lavender-700/25 text-lavender-700 dark:text-lavender-300',
+          tips: [
+            { title: 'Build Momentum', text: 'Rising energy makes this a good window for fresh routines or brisk workouts.' },
+            { title: 'Fresh & Balanced', text: 'Pair colorful vegetables with lean protein and complex carbs for steady focus.' },
+            { title: 'Plan Ahead', text: 'Tackle creative projects or tasks that benefit from higher concentration.' },
+          ]
+        },
+        ovulation: {
+          name: 'Fertile / Ovulation',
+          stroke: '#10B981',
+          icon: 'sparkles',
+          chip: 'bg-mint-50 dark:bg-mint-500/15 text-mint-600 dark:text-mint-500',
+          tips: [
+            { title: 'Peak Energy', text: 'Many people feel upbeat and social—enjoy energizing movement if it feels right.' },
+            { title: 'Stay Hydrated', text: 'Keep water intake steady alongside fiber-rich, antioxidant-packed meals.' },
+            { title: 'Listen to Cues', text: 'Notice subtle shifts in energy, mood, or mild mid-cycle cramping.' },
+          ]
+        },
+        luteal: {
+          name: 'Luteal Phase',
+          stroke: '#8B5CF6',
+          icon: 'moon',
+          chip: 'bg-lavender-100 dark:bg-lavender-500/20 text-lavender-700 dark:text-lavender-300',
+          tips: [
+            { title: 'Steady Pacing', text: 'Moderate walks, Pilates, or lighter strength sessions feel supportive now.' },
+            { title: 'Balanced Snacks', text: 'Complex carbs, nuts, and magnesium-rich foods help steady cravings.' },
+            { title: 'Wind-Down Routine', text: 'Dim screens earlier and prioritize consistent sleep if PMS appears.' },
+          ]
+        }
+      };
+
+      function toISO(d) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+      function fromISO(iso) {
+        const [y, m, d] = iso.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      }
+      function addDays(iso, n) {
+        const d = fromISO(iso);
+        d.setDate(d.getDate() + n);
+        return toISO(d);
+      }
+      function diffDays(a, b) {
+        return Math.round((fromISO(b) - fromISO(a)) / 86400000);
+      }
+      function fmtShort(iso) {
+        return fromISO(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      }
+      function fmtLong(iso) {
+        return fromISO(iso).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+      }
+
+      const TODAY = toISO(new Date());
+
+      function defaultState() {
+        return {
+          logs: {},
+          customTags: [],
+          settings: {
+            cycleLength: 28,
+            periodLength: 5,
+            darkMode: false,
+            pin: '',
+          }
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return defaultState();
+          const p = JSON.parse(raw);
+          return {
+            logs: p && typeof p.logs === 'object' && p.logs ? p.logs : {},
+            customTags: p && Array.isArray(p.customTags) ? p.customTags : [],
+            settings: Object.assign(defaultState().settings, p && p.settings ? p.settings : {}),
+          };
+        } catch (e) {
+          return defaultState();
+        }
+      }
+
+      function saveState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      }
+
+      let state = loadState();
+      let activeTab = 'home';
+      let calCursor = new Date(fromISO(TODAY).getFullYear(), fromISO(TODAY).getMonth(), 1);
+      let calSelected = TODAY;
+      let chartInstance = null;
+      let toastTimer = null;
+      let modalCb = null;
+      let pinEntry = '';
+
+      function cloneEntry(iso) {
+        const e = state.logs[iso];
+        return {
+          flow: e && e.flow ? e.flow : 'none',
+          energy: e && typeof e.energy === 'number' ? e.energy : 3,
+          sleep: e && typeof e.sleep === 'number' ? e.sleep : 3,
+          pain: e && typeof e.pain === 'number' ? e.pain : 0,
+          water: e && typeof e.water === 'number' ? e.water : 0,
+          tags: e && Array.isArray(e.tags) ? [...e.tags] : [],
+          note: e && typeof e.note === 'string' ? e.note : '',
+        };
+      }
+
+      let homeDraft = cloneEntry(TODAY);
+      let calDraft = cloneEntry(calSelected);
+
+      function isFlow(iso) {
+        return Boolean(state.logs[iso] && state.logs[iso].flow && state.logs[iso].flow !== 'none');
+      }
+      function hasLog(iso) {
+        const e = state.logs[iso];
+        if (!e) return false;
+        return (e.flow && e.flow !== 'none') || (e.tags && e.tags.length > 0) || (e.note && e.note.trim().length > 0) || (e.water > 0) || (e.pain > 0);
+      }
+      function allTags() {
+        return [...DEFAULT_TAGS, ...state.customTags];
+      }
+
+      function getPeriods() {
+        const dates = Object.keys(state.logs).filter(isFlow).sort();
+        if (!dates.length) return [];
+        const periods = [];
+        let s = dates[0], e = dates[0];
+        for (let i = 1; i < dates.length; i++) {
+          if (diffDays(e, dates[i]) <= 2) {
+            e = dates[i];
+          } else {
+            periods.push({ start: s, end: e, duration: diffDays(s, e) + 1 });
+            s = dates[i];
+            e = dates[i];
+          }
+        }
+        periods.push({ start: s, end: e, duration: diffDays(s, e) + 1 });
+        for (let i = 0; i < periods.length; i++) {
+          periods[i].cycleLen = i > 0 ? diffDays(periods[i - 1].start, periods[i].start) : null;
+        }
+        return periods;
+      }
+
+      function computeStats() {
+        const periods = getPeriods();
+        const gaps = periods.map(p => p.cycleLen).filter(x => typeof x === 'number' && x >= 15 && x <= 90);
+        const avgCycleFromLogs = gaps.length ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : null;
+        const avgPeriodFromLogs = periods.length ? Math.round(periods.reduce((a, b) => a + b.duration, 0) / periods.length) : null;
+        const effCycle = avgCycleFromLogs || state.settings.cycleLength;
+        const effPeriod = avgPeriodFromLogs ? Math.min(10, Math.max(2, avgPeriodFromLogs)) : state.settings.periodLength;
+        const latest = periods.length ? periods[periods.length - 1] : null;
+
+        let cycleDay = null, nextPeriod = null, ovulation = null, fertStart = null, fertEnd = null, phaseKey = null;
+        if (latest) {
+          cycleDay = diffDays(latest.start, TODAY) + 1;
+          nextPeriod = addDays(latest.start, effCycle);
+          ovulation = addDays(nextPeriod, -14);
+          fertStart = addDays(ovulation, -5);
+          fertEnd = ovulation;
+          if (isFlow(TODAY) || cycleDay <= effPeriod) phaseKey = 'menstrual';
+          else if (TODAY >= fertStart && TODAY <= fertEnd) phaseKey = 'ovulation';
+          else if (TODAY < fertStart) phaseKey = 'follicular';
+          else phaseKey = 'luteal';
+        }
+
+        const tagCounts = {};
+        const energyVals = [], sleepVals = [];
+        Object.keys(state.logs).forEach(k => {
+          const e = state.logs[k];
+          if (Array.isArray(e.tags)) e.tags.forEach(t => { tagCounts[t] = (tagCounts[t] || 0) + 1; });
+          if (typeof e.energy === 'number') energyVals.push(e.energy);
+          if (typeof e.sleep === 'number') sleepVals.push(e.sleep);
+        });
+        const sortedTags = Object.entries(tagCounts).sort((a, b) => b[1] - a[1]);
+        const avgEnergy = energyVals.length ? (energyVals.reduce((a, b) => a + b, 0) / energyVals.length).toFixed(1) : null;
+        const avgSleep = sleepVals.length ? (sleepVals.reduce((a, b) => a + b, 0) / sleepVals.length).toFixed(1) : null;
+
+        return { periods, gaps, avgCycleFromLogs, avgPeriodFromLogs, effCycle, effPeriod, latest, cycleDay, nextPeriod, ovulation, fertStart, fertEnd, phaseKey, sortedTags, avgEnergy, avgSleep };
+      }
+
+      function getPredSets(stats) {
+        const pred = new Set(), fert = new Set(), ov = new Set();
+        if (!stats.latest) return { pred, fert, ov };
+        for (let k = 0; k <= 3; k++) {
+          const start = addDays(stats.latest.start, k * stats.effCycle);
+          if (k >= 1) {
+            for (let i = 0; i < stats.effPeriod; i++) {
+              const d = addDays(start, i);
+              if (!isFlow(d)) pred.add(d);
+            }
+          }
+          const o = addDays(addDays(start, stats.effCycle), -14);
+          ov.add(o);
+          for (let j = -5; j <= 0; j++) fert.add(addDays(o, j));
+        }
+        return { pred, fert, ov };
+      }
+
+      function logPeriodRange(startISO, len) {
+        for (let i = 0; i < len; i++) {
+          const iso = addDays(startISO, i);
+          const cur = cloneEntry(iso);
+          cur.flow = cur.flow !== 'none' ? cur.flow : (i === 1 ? 'heavy' : i === len - 1 ? 'light' : 'medium');
+          state.logs[iso] = cur;
+        }
+        saveState();
+      }
+
+      function toast(msg) {
+        const el = document.getElementById('toast');
+        document.getElementById('toastMsg').textContent = msg;
+        el.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+      }
+
+      function openModal(title, body, cb) {
+        document.getElementById('modalTitle').textContent = title;
+        document.getElementById('modalBody').textContent = body;
+        modalCb = cb;
+        document.getElementById('modalOverlay').classList.remove('hidden');
+      }
+      function closeModal() {
+        document.getElementById('modalOverlay').classList.add('hidden');
+        modalCb = null;
+      }
+
+      function applyTheme() {
+        document.documentElement.classList.toggle('dark', Boolean(state.settings.darkMode));
+        const icon = document.getElementById('themeIcon');
+        icon.setAttribute('data-lucide', state.settings.darkMode ? 'sun' : 'moon');
+        document.getElementById('headerLockBtn').classList.toggle('hidden', !state.settings.pin);
+      }
+
+      function renderFlowButtons(el, draft, compact) {
+        el.innerHTML = FLOWS.map(f => {
+          const active = draft.flow === f.id;
+          return `<button type="button" data-flow="${f.id}" class="flex flex-col items-center gap-1 rounded-xl border ${compact ? 'py-1.5 text-[10px]' : 'py-2 text-[11px]'} font-medium transition-all ${active ? 'bg-berry-50 dark:bg-berry-500/20 border-berry-500 text-berry-600 dark:text-berry-400' : 'bg-[#F8F6FC] dark:bg-ink-800 border-[#E8E2F2] dark:border-[#322A48] hover:border-berry-300'}">
+            <span class="w-3 h-3 rounded-full ${f.cls}"></span><span>${f.label}</span>
+          </button>`;
+        }).join('');
+        el.querySelectorAll('button').forEach(b => {
+          b.addEventListener('click', () => {
+            draft.flow = b.dataset.flow;
+            renderFlowButtons(el, draft, compact);
+          });
+        });
+      }
+
+      function renderTagChips(el, draft, compact) {
+        el.innerHTML = allTags().map(tag => {
+          const active = draft.tags.includes(tag);
+          return `<button type="button" data-tag="${tag}" class="rounded-full border ${compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'} font-medium transition-all ${active ? 'bg-lavender-700 border-lavender-700 text-white' : 'bg-[#F8F6FC] dark:bg-ink-800 border-[#E5DDF2] dark:border-[#322A48] hover:border-lavender-400'}">${tag}</button>`;
+        }).join('');
+        el.querySelectorAll('button').forEach(b => {
+          b.addEventListener('click', () => {
+            const t = b.dataset.tag;
+            draft.tags = draft.tags.includes(t) ? draft.tags.filter(x => x !== t) : [...draft.tags, t];
+            renderTagChips(el, draft, compact);
+          });
+        });
+      }
+
+      function renderHome(stats) {
+        document.getElementById('homeDateLabel').textContent = fmtLong(TODAY);
+        document.getElementById('periodActionLabel').textContent = isFlow(TODAY) ? 'Period Logged' : 'Log Period';
+
+        const dial = document.getElementById('dialProgress');
+        const circ = 2 * Math.PI * 92;
+        const chip = document.getElementById('homePhaseChip');
+
+        if (!stats.latest) {
+          dial.style.stroke = '#A78BFA';
+          dial.style.strokeDashoffset = String(circ * 0.85);
+          chip.textContent = 'Setup';
+          chip.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-lavender-50 dark:bg-lavender-700/25 text-lavender-700 dark:text-lavender-300';
+          document.getElementById('dialTopText').textContent = 'Welcome';
+          document.getElementById('dialMainText').textContent = 'Day —';
+          document.getElementById('dialSubText').textContent = 'Log your last period start date below';
+          document.getElementById('quickStartBox').classList.remove('hidden');
+          document.getElementById('nextDatesRow').classList.add('hidden');
+          document.getElementById('quickStartInput').value = addDays(TODAY, -14);
+        } else {
+          document.getElementById('quickStartBox').classList.add('hidden');
+          document.getElementById('nextDatesRow').classList.remove('hidden');
+          const pInfo = PHASE_CARE[stats.phaseKey || 'follicular'];
+          const pct = Math.min(1, Math.max(0.05, stats.cycleDay / stats.effCycle));
+          const daysLeft = diffDays(TODAY, stats.nextPeriod);
+
+          dial.style.stroke = pInfo.stroke;
+          dial.style.strokeDashoffset = String(circ * (1 - pct));
+          chip.textContent = pInfo.name;
+          chip.className = `text-xs font-semibold px-2.5 py-1 rounded-full ${pInfo.chip}`;
+          document.getElementById('dialTopText').textContent = 'Cycle Day';
+          document.getElementById('dialMainText').textContent = `Day ${Math.max(1, stats.cycleDay)}`;
+          document.getElementById('dialSubText').textContent = daysLeft > 0
+            ? `Next period in ${daysLeft} day${daysLeft === 1 ? '' : 's'}`
+            : daysLeft === 0 ? 'Period estimated today' : `${Math.abs(daysLeft)} day${Math.abs(daysLeft) === 1 ? '' : 's'} past estimate`;
+
+          document.getElementById('nextPeriodVal').textContent = fmtShort(stats.nextPeriod);
+          document.getElementById('nextPeriodSub').textContent = daysLeft > 0 ? `In ${daysLeft}d` : daysLeft === 0 ? 'Today' : `${Math.abs(daysLeft)}d late`;
+          document.getElementById('fertileVal').textContent = `${fmtShort(stats.fertStart)}–${fmtShort(stats.fertEnd)}`;
+          document.getElementById('ovulationSub').textContent = `Ov. ~${fmtShort(stats.ovulation)}`;
+        }
+
+        // Phase care tips
+        const care = PHASE_CARE[stats.phaseKey || 'follicular'];
+        document.getElementById('carePhaseTitle').textContent = stats.latest ? `${care.name} Self-Care` : 'Cycle Self-Care Guide';
+        document.getElementById('carePhaseSubtitle').textContent = stats.latest ? `Tailored ideas for Cycle Day ${Math.max(1, stats.cycleDay)}` : 'Ideas adjust automatically once you log your period';
+        document.getElementById('carePhaseIcon').innerHTML = `<i data-lucide="${care.icon}" class="w-4 h-4"></i>`;
+        document.getElementById('careTipsGrid').innerHTML = care.tips.map(t => `
+          <div class="rounded-2xl p-3.5 bg-[#F8F6FC] dark:bg-ink-800 border border-[#EAE4F4] dark:border-[#322A48]">
+            <div class="text-xs font-bold mb-1">${t.title}</div>
+            <p class="text-xs text-[#6E6582] dark:text-[#A9A0BE] leading-relaxed">${t.text}</p>
+          </div>
+        `).join('');
+
+        // Water & sliders
+        document.getElementById('waterLabel').textContent = `${homeDraft.water} / 8 glasses`;
+        document.getElementById('energySlider').value = homeDraft.energy;
+        document.getElementById('energyVal').textContent = `${homeDraft.energy}/5`;
+        document.getElementById('sleepSlider').value = homeDraft.sleep;
+        document.getElementById('sleepVal').textContent = `${homeDraft.sleep}/5`;
+        document.getElementById('painSlider').value = homeDraft.pain;
+        document.getElementById('painVal').textContent = `${homeDraft.pain}/5`;
+        document.getElementById('homeNoteInput').value = homeDraft.note;
+        document.getElementById('todayStatusBadge').classList.toggle('hidden', !hasLog(TODAY));
+
+        renderFlowButtons(document.getElementById('homeFlowButtons'), homeDraft, false);
+        renderTagChips(document.getElementById('homeTagChips'), homeDraft, false);
+      }
+
+      function renderCalendar(stats) {
+        const y = calCursor.getFullYear(), m = calCursor.getMonth();
+        document.getElementById('calMonthTitle').textContent = calCursor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+        const firstDow = new Date(y, m, 1).getDay();
+        const dim = new Date(y, m + 1, 0).getDate();
+        const { pred, fert, ov } = getPredSets(stats);
+
+        const html = [];
+        for (let i = 0; i < firstDow; i++) html.push(`<div class="h-12 sm:h-14"></div>`);
+        for (let d = 1; d <= dim; d++) {
+          const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const f = isFlow(iso);
+          const p = !f && pred.has(iso);
+          const ft = !f && !p && fert.has(iso);
+          const o = ov.has(iso);
+          const sel = iso === calSelected;
+          const tod = iso === TODAY;
+          const logged = hasLog(iso);
+
+          let cls = 'bg-[#FAF8FD] dark:bg-ink-800 border-[#EAE4F4] dark:border-[#322A48] hover:border-lavender-400';
+          if (f) cls = 'bg-berry-500 border-berry-600 text-white font-semibold';
+          else if (p) cls = 'bg-berry-50 dark:bg-berry-500/15 border-dashed border-berry-400 text-berry-600 dark:text-berry-400 font-medium';
+          else if (o) cls = 'bg-mint-50 dark:bg-mint-500/20 border-2 border-mint-500 text-mint-600 dark:text-mint-500 font-semibold';
+          else if (ft) cls = 'bg-mint-50 dark:bg-mint-500/15 border-mint-200 dark:border-mint-500/30 text-mint-600 dark:text-mint-500';
+
+          const ring = sel ? 'ring-2 ring-lavender-600 ring-offset-1 dark:ring-offset-ink-900' : (tod ? 'ring-1 ring-berry-400' : '');
+          html.push(`<button type="button" data-date="${iso}" class="h-12 sm:h-14 rounded-2xl border flex flex-col items-center justify-center transition-all ${cls} ${ring}">
+            <span class="text-xs sm:text-sm leading-none">${d}</span>
+            <span class="flex items-center gap-1 mt-1 h-1.5">${logged && !f ? '<span class="w-1.5 h-1.5 rounded-full bg-lavender-500"></span>' : ''}</span>
+          </button>`);
+        }
+
+        const grid = document.getElementById('calGrid');
+        grid.innerHTML = html.join('');
+        grid.querySelectorAll('button[data-date]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            calSelected = btn.dataset.date;
+            calDraft = cloneEntry(calSelected);
+            renderCalendar(stats);
+          });
+        });
+
+        document.getElementById('calDayTitle').textContent = fmtLong(calSelected);
+        const badge = document.getElementById('calDayBadge');
+        if (isFlow(calSelected)) {
+          badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-berry-50 dark:bg-berry-500/20 text-berry-600 dark:text-berry-400';
+          badge.textContent = state.logs[calSelected].flow;
+          document.getElementById('calDaySubtitle').textContent = 'Logged period day';
+        } else if (pred.has(calSelected)) {
+          badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-berry-50 dark:bg-berry-500/15 text-berry-600 dark:text-berry-400';
+          badge.textContent = 'Predicted';
+          document.getElementById('calDaySubtitle').textContent = 'Estimated period day';
+        } else if (ov.has(calSelected)) {
+          badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-mint-50 dark:bg-mint-500/20 text-mint-600 dark:text-mint-500';
+          badge.textContent = 'Ovulation';
+          document.getElementById('calDaySubtitle').textContent = 'Estimated peak fertility day';
+        } else {
+          badge.className = 'hidden';
+          document.getElementById('calDaySubtitle').textContent = calSelected === TODAY ? 'Today' : 'Tap Save Day to record details';
+        }
+
+        document.getElementById('calNoteInput').value = calDraft.note;
+        renderFlowButtons(document.getElementById('calFlowButtons'), calDraft, true);
+        renderTagChips(document.getElementById('calTagChips'), calDraft, true);
+      }
+
+      function renderInsights(stats) {
+        document.getElementById('statAvgCycle').textContent = `${stats.effCycle} days`;
+        document.getElementById('statAvgCycleSub').textContent = stats.avgCycleFromLogs ? `From ${stats.gaps.length} gap${stats.gaps.length === 1 ? '' : 's'}` : 'Baseline';
+        document.getElementById('statAvgPeriod').textContent = `${stats.effPeriod} days`;
+        document.getElementById('statAvgPeriodSub').textContent = stats.avgPeriodFromLogs ? `From ${stats.periods.length} logged` : 'Baseline';
+        document.getElementById('statAvgEnergy').textContent = stats.avgEnergy ? `${stats.avgEnergy}` : '—';
+        document.getElementById('statAvgSleep').textContent = stats.avgSleep ? `${stats.avgSleep}` : '—';
+
+        const tagList = document.getElementById('topTagsList');
+        if (!stats.sortedTags.length) {
+          tagList.innerHTML = `<div class="text-center py-8 text-xs text-[#7A7090] dark:text-[#9E95B3] bg-[#F8F6FC] dark:bg-ink-800 rounded-2xl">Save check-ins with mood or symptom tags to see counts here.</div>`;
+        } else {
+          const max = stats.sortedTags[0][1];
+          tagList.innerHTML = stats.sortedTags.slice(0, 6).map(([tag, c]) => {
+            const w = Math.max(10, Math.round((c / max) * 100));
+            return `<div class="space-y-1">
+              <div class="flex justify-between text-xs"><span class="font-medium">${tag}</span><span class="text-[#7A7090] dark:text-[#9E95B3]">${c}</span></div>
+              <div class="w-full h-2.5 rounded-full bg-[#EFEAF6] dark:bg-[#2A223D] overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-r from-lavender-500 to-berry-500" style="width:${w}%"></div>
+              </div>
+            </div>`;
+          }).join('');
+        }
+
+        const hist = document.getElementById('historyTableWrap');
+        if (!stats.periods.length) {
+          hist.innerHTML = `<div class="text-center py-8 text-xs text-[#7A7090] dark:text-[#9E95B3] bg-[#F8F6FC] dark:bg-ink-800 rounded-2xl">No periods logged yet.</div>`;
+        } else {
+          const rows = [...stats.periods].reverse().map(p => `
+            <tr class="border-b border-[#EFEAF6] dark:border-[#2C2540] last:border-0">
+              <td class="py-3 pr-3 text-sm font-medium">${fmtShort(p.start)}</td>
+              <td class="py-3 px-3 text-sm text-[#6E6582] dark:text-[#A9A0BE]">${fmtShort(p.end)}</td>
+              <td class="py-3 px-3 text-sm"><span class="px-2.5 py-0.5 rounded-full bg-berry-50 dark:bg-berry-500/20 text-berry-600 dark:text-berry-400 text-xs font-semibold">${p.duration}d</span></td>
+              <td class="py-3 pl-3 text-sm text-[#6E6582] dark:text-[#A9A0BE]">${p.cycleLen ? `${p.cycleLen} days` : '—'}</td>
+            </tr>
+          `).join('');
+          hist.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-left">
+            <thead><tr class="text-[11px] uppercase tracking-wider text-[#7A7090] dark:text-[#9E95B3] border-b border-[#EAE4F4] dark:border-[#2C2540]">
+              <th class="pb-2 pr-3">Start</th><th class="pb-2 px-3">End</th><th class="pb-2 px-3">Length</th><th class="pb-2 pl-3">Cycle Gap</th>
+            </tr></thead><tbody>${rows}</tbody></table></div>`;
+        }
+
+        // Wellness Chart
+        const dates = Object.keys(state.logs).sort().slice(-14);
+        const empty = document.getElementById('wellnessChartEmpty');
+        if (dates.length < 2) {
+          empty.classList.remove('hidden');
+          if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+          return;
+        }
+        empty.classList.add('hidden');
+        if (chartInstance) chartInstance.destroy();
+        if (typeof Chart !== 'undefined') {
+          const isDark = state.settings.darkMode;
+          chartInstance = new Chart(document.getElementById('wellnessChart').getContext('2d'), {
+            type: 'line',
+            data: {
+              labels: dates.map(fmtShort),
+              datasets: [
+                {
+                  label: 'Energy (1–5)',
+                  data: dates.map(d => state.logs[d].energy ?? 3),
+                  borderColor: '#7C3AED',
+                  backgroundColor: 'rgba(124, 58, 237, 0.12)',
+                  tension: 0.32,
+                  borderWidth: 2.5,
+                  pointRadius: 4,
+                  fill: true,
+                },
+                {
+                  label: 'Pain (0–5)',
+                  data: dates.map(d => state.logs[d].pain ?? 0),
+                  borderColor: '#EC4899',
+                  backgroundColor: 'rgba(236, 72, 153, 0.08)',
+                  tension: 0.32,
+                  borderWidth: 2,
+                  pointRadius: 4,
+                  fill: true,
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { position: 'bottom', labels: { color: isDark ? '#CFC6E6' : '#5A5070', boxWidth: 12, font: { size: 11 } } }
+              },
+              scales: {
+                y: { min: 0, max: 5, grid: { color: isDark ? '#2C2540' : '#EFEAF6' }, ticks: { stepSize: 1, color: isDark ? '#A9A0BE' : '#6E6582' } },
+                x: { grid: { display: false }, ticks: { color: isDark ? '#A9A0BE' : '#6E6582', font: { size: 11 } } }
+              }
+            }
+          });
+        }
+      }
+
+      function renderSettings() {
+        document.getElementById('setCycleLen').value = state.settings.cycleLength;
+        document.getElementById('setCycleLenVal').textContent = `${state.settings.cycleLength} days`;
+        document.getElementById('setPeriodLen').value = state.settings.periodLength;
+        document.getElementById('setPeriodLenVal').textContent = `${state.settings.periodLength} days`;
+        document.getElementById('pinStatusText').textContent = state.settings.pin ? 'PIN lock is active' : 'Optional local lock screen';
+        document.getElementById('togglePinSetupBtn').textContent = state.settings.pin ? 'Remove PIN' : 'Set PIN';
+      }
+
+      function renderNav() {
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const on = btn.dataset.tab === activeTab;
+          btn.className = `tab-btn px-4 py-1.5 rounded-full text-sm font-medium transition-colors flex items-center gap-1.5 ${on ? 'bg-lavender-700 text-white shadow-sm' : 'text-[#5A5070] dark:text-[#B9B0D0] hover:bg-[#F5F1FC] dark:hover:bg-ink-800'}`;
+        });
+        document.querySelectorAll('.mtab-btn').forEach(btn => {
+          const on = btn.dataset.tab === activeTab;
+          btn.className = `mtab-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-medium ${on ? 'bg-lavender-50 dark:bg-lavender-700/25 text-lavender-700 dark:text-lavender-300' : 'text-[#7A7090] dark:text-[#9E95B3]'}`;
+        });
+        document.querySelectorAll('.tab-panel').forEach(p => {
+          p.classList.toggle('hidden', p.id !== `tab-${activeTab}`);
+        });
+      }
+
+      function renderAll() {
+        applyTheme();
+        const stats = computeStats();
+        renderNav();
+        renderHome(stats);
+        renderCalendar(stats);
+        if (activeTab === 'wellness') renderInsights(stats);
+        renderSettings();
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      // PIN Keypad
+      function showPinLock() {
+        pinEntry = '';
+        document.getElementById('pinErrorMsg').textContent = '';
+        updatePinDots();
+        document.getElementById('pinLockOverlay').classList.remove('hidden');
+      }
+      function updatePinDots() {
+        const dots = document.querySelectorAll('#pinDots span');
+        dots.forEach((d, idx) => {
+          d.className = idx < pinEntry.length
+            ? 'w-3.5 h-3.5 rounded-full bg-lavender-600 border-2 border-lavender-600'
+            : 'w-3.5 h-3.5 rounded-full border-2 border-lavender-400';
+        });
+      }
+      const kp = document.getElementById('pinKeypad');
+      ['1','2','3','4','5','6','7','8','9','','0','⌫'].forEach(k => {
+        if (!k) { kp.insertAdjacentHTML('beforeend', '<div></div>'); return; }
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = k;
+        btn.className = 'h-14 rounded-2xl bg-white dark:bg-ink-900 border border-[#E5DDF2] dark:border-[#342B4B] text-lg font-semibold hover:bg-lavender-50 dark:hover:bg-ink-800 transition-colors';
+        btn.addEventListener('click', () => {
+          if (k === '⌫') {
+            pinEntry = pinEntry.slice(0, -1);
+            document.getElementById('pinErrorMsg').textContent = '';
+          } else if (pinEntry.length < 4) {
+            pinEntry += k;
+          }
+          updatePinDots();
+          if (pinEntry.length === 4) {
+            if (pinEntry === state.settings.pin) {
+              document.getElementById('pinLockOverlay').classList.add('hidden');
+            } else {
+              document.getElementById('pinErrorMsg').textContent = 'Incorrect passcode';
+              setTimeout(() => { pinEntry = ''; updatePinDots(); }, 350);
+            }
+          }
+        });
+        kp.appendChild(btn);
+      });
+
+      function loadSample() {
+        const s = defaultState();
+        s.settings = { ...state.settings };
+        const starts = [addDays(TODAY, -92), addDays(TODAY, -64), addDays(TODAY, -35), addDays(TODAY, -7)];
+        starts.forEach(st => {
+          for (let i = 0; i < 5; i++) {
+            const iso = addDays(st, i);
+            s.logs[iso] = {
+              flow: i === 1 ? 'heavy' : i === 4 ? 'light' : 'medium',
+              energy: i <= 1 ? 2 : 3,
+              sleep: i <= 1 ? 3 : 4,
+              pain: i === 0 ? 3 : i === 1 ? 4 : i === 2 ? 2 : 0,
+              water: 6,
+              tags: i <= 1 ? ['Cramps', 'Fatigue'] : ['Calm'],
+              note: i === 0 ? 'Cycle started' : '',
+            };
+          }
+        });
+        // Recent wellness check-ins for chart
+        for (let d = 10; d >= 0; d--) {
+          const iso = addDays(TODAY, -d);
+          if (!s.logs[iso]) {
+            s.logs[iso] = {
+              flow: 'none',
+              energy: d < 3 ? 3 : 4,
+              sleep: d % 2 === 0 ? 4 : 3,
+              pain: d === 8 ? 2 : 0,
+              water: 7,
+              tags: d < 3 ? ['Focused', 'Happy'] : ['Calm'],
+              note: '',
+            };
+          }
+        }
+        state = s;
+        saveState();
+        homeDraft = cloneEntry(TODAY);
+        calDraft = cloneEntry(calSelected);
+        renderAll();
+        toast('Sample data loaded');
+      }
+
+      // Wire events
+      document.querySelectorAll('[data-tab]').forEach(b => {
+        b.addEventListener('click', () => { activeTab = b.dataset.tab; renderAll(); });
+      });
+
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        state.settings.darkMode = !state.settings.darkMode;
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('headerLockBtn').addEventListener('click', showPinLock);
+
+      document.getElementById('periodActionBtn').addEventListener('click', () => {
+        if (isFlow(TODAY)) {
+          activeTab = 'calendar';
+          calSelected = TODAY;
+          calDraft = cloneEntry(TODAY);
+          renderAll();
+          return;
+        }
+        logPeriodRange(TODAY, state.settings.periodLength);
+        homeDraft = cloneEntry(TODAY);
+        calDraft = cloneEntry(calSelected);
+        renderAll();
+        toast('Period logged starting today');
+      });
+
+      document.getElementById('quickStartSaveBtn').addEventListener('click', () => {
+        const val = document.getElementById('quickStartInput').value;
+        if (!val) { toast('Pick a start date'); return; }
+        logPeriodRange(val, state.settings.periodLength);
+        homeDraft = cloneEntry(TODAY);
+        calDraft = cloneEntry(calSelected);
+        renderAll();
+        toast('Period start saved');
+      });
+
+      document.getElementById('quickSampleBtn').addEventListener('click', loadSample);
+      document.getElementById('sampleBtn').addEventListener('click', loadSample);
+
+      document.getElementById('waterMinusBtn').addEventListener('click', () => {
+        homeDraft.water = Math.max(0, homeDraft.water - 1);
+        state.logs[TODAY] = { ...homeDraft };
+        saveState();
+        document.getElementById('waterLabel').textContent = `${homeDraft.water} / 8 glasses`;
+      });
+      document.getElementById('waterPlusBtn').addEventListener('click', () => {
+        homeDraft.water = Math.min(20, homeDraft.water + 1);
+        state.logs[TODAY] = { ...homeDraft };
+        saveState();
+        document.getElementById('waterLabel').textContent = `${homeDraft.water} / 8 glasses`;
+      });
+
+      document.getElementById('energySlider').addEventListener('input', e => {
+        homeDraft.energy = Number(e.target.value);
+        document.getElementById('energyVal').textContent = `${homeDraft.energy}/5`;
+      });
+      document.getElementById('sleepSlider').addEventListener('input', e => {
+        homeDraft.sleep = Number(e.target.value);
+        document.getElementById('sleepVal').textContent = `${homeDraft.sleep}/5`;
+      });
+      document.getElementById('painSlider').addEventListener('input', e => {
+        homeDraft.pain = Number(e.target.value);
+        document.getElementById('painVal').textContent = `${homeDraft.pain}/5`;
+      });
+      document.getElementById('homeNoteInput').addEventListener('input', e => {
+        homeDraft.note = e.target.value;
+      });
+
+      document.getElementById('addTagBtn').addEventListener('click', () => {
+        const inp = document.getElementById('newTagInput');
+        const val = inp.value.trim();
+        if (!val) return;
+        if (!allTags().some(t => t.toLowerCase() === val.toLowerCase())) {
+          state.customTags.push(val);
+          saveState();
+        }
+        if (!homeDraft.tags.includes(val)) homeDraft.tags.push(val);
+        inp.value = '';
+        renderTagChips(document.getElementById('homeTagChips'), homeDraft, false);
+        renderTagChips(document.getElementById('calTagChips'), calDraft, true);
+        toast(`Added tag "${val}"`);
+      });
+
+      document.getElementById('homeSaveBtn').addEventListener('click', () => {
+        homeDraft.note = document.getElementById('homeNoteInput').value.trim();
+        state.logs[TODAY] = { ...homeDraft, tags: [...homeDraft.tags] };
+        saveState();
+        if (calSelected === TODAY) calDraft = cloneEntry(TODAY);
+        renderAll();
+        toast('Daily entry saved');
+      });
+
+      document.getElementById('homeClearBtn').addEventListener('click', () => {
+        delete state.logs[TODAY];
+        saveState();
+        homeDraft = cloneEntry(TODAY);
+        if (calSelected === TODAY) calDraft = cloneEntry(TODAY);
+        renderAll();
+        toast("Today's entry cleared");
+      });
+
+      document.getElementById('calPrevBtn').addEventListener('click', () => {
+        calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() - 1, 1);
+        renderCalendar(computeStats());
+      });
+      document.getElementById('calNextBtn').addEventListener('click', () => {
+        calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() + 1, 1);
+        renderCalendar(computeStats());
+      });
+      document.getElementById('calTodayBtn').addEventListener('click', () => {
+        const now = fromISO(TODAY);
+        calCursor = new Date(now.getFullYear(), now.getMonth(), 1);
+        calSelected = TODAY;
+        calDraft = cloneEntry(TODAY);
+        renderCalendar(computeStats());
+      });
+      document.getElementById('calNoteInput').addEventListener('input', e => {
+        calDraft.note = e.target.value;
+      });
+      document.getElementById('calSaveDayBtn').addEventListener('click', () => {
+        calDraft.note = document.getElementById('calNoteInput').value.trim();
+        state.logs[calSelected] = { ...calDraft, tags: [...calDraft.tags] };
+        saveState();
+        if (calSelected === TODAY) homeDraft = cloneEntry(TODAY);
+        renderAll();
+        toast(`Saved ${fmtShort(calSelected)}`);
+      });
+      document.getElementById('calStartPeriodHereBtn').addEventListener('click', () => {
+        logPeriodRange(calSelected, state.settings.periodLength);
+        calDraft = cloneEntry(calSelected);
+        if (calSelected === TODAY) homeDraft = cloneEntry(TODAY);
+        renderAll();
+        toast(`Period logged from ${fmtShort(calSelected)}`);
+      });
+
+      document.getElementById('setCycleLen').addEventListener('input', e => {
+        state.settings.cycleLength = Number(e.target.value);
+        saveState();
+        renderAll();
+      });
+      document.getElementById('setPeriodLen').addEventListener('input', e => {
+        state.settings.periodLength = Number(e.target.value);
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('togglePinSetupBtn').addEventListener('click', () => {
+        if (state.settings.pin) {
+          state.settings.pin = '';
+          saveState();
+          renderAll();
+          toast('PIN lock removed');
+        } else {
+          document.getElementById('pinSetupRow').classList.toggle('hidden');
+        }
+      });
+      document.getElementById('savePinBtn').addEventListener('click', () => {
+        const val = document.getElementById('newPinInput').value.trim();
+        if (!/^\d{4}$/.test(val)) { toast('Enter exactly 4 digits'); return; }
+        state.settings.pin = val;
+        saveState();
+        document.getElementById('newPinInput').value = '';
+        document.getElementById('pinSetupRow').classList.add('hidden');
+        renderAll();
+        toast('PIN lock enabled');
+      });
+
+      document.getElementById('exportBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `selene-backup-${TODAY}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        toast('Backup exported');
+      });
+
+      document.getElementById('importInput').addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const r = new FileReader();
+        r.onload = () => {
+          try {
+            const parsed = JSON.parse(String(r.result));
+            if (!parsed || typeof parsed.logs !== 'object') throw new Error('bad');
+            state = {
+              logs: parsed.logs,
+              customTags: Array.isArray(parsed.customTags) ? parsed.customTags : [],
+              settings: Object.assign(defaultState().settings, parsed.settings || {}),
+            };
+            saveState();
+            homeDraft = cloneEntry(TODAY);
+            calDraft = cloneEntry(calSelected);
+            renderAll();
+            toast('Backup imported');
+          } catch (err) {
+            toast('Invalid backup file');
+          }
+        };
+        r.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        openModal('Clear all data?', 'This removes every logged period, wellness entry, and custom tag from this browser.', () => {
+          state = defaultState();
+          saveState();
+          homeDraft = cloneEntry(TODAY);
+          calDraft = cloneEntry(calSelected);
+          renderAll();
+          toast('All data cleared');
+        });
+      });
+
+      document.getElementById('modalCancelBtn').addEventListener('click', closeModal);
+      document.getElementById('modalConfirmBtn').addEventListener('click', () => {
+        const cb = modalCb;
+        closeModal();
+        if (cb) cb();
+      });
+
+      // Init
+      renderAll();
+      if (state.settings.pin) showPinLock();
+    })();
+  </script>
+</body>
+</html>
